@@ -101,6 +101,9 @@ if command_exists gnome-terminal; then
         git clone https://github.com/darkmattercoder/selenized "$tempdir"
         "$tempdir"/terminals/gnome-terminal/install.sh -s selenized-black -p Default
         rm -rf "$tempdir"
+        # Changing the font manually. Since ubuntu 24.04, installing powerline is not sufficient anymore with the default font
+        dconf write /org/gnome/terminal/legacy/profiles:/:"$(gsettings get org.gnome.Terminal.ProfilesList default | sed -e "s/'//g")"/use-system-font "false"
+        dconf write /org/gnome/terminal/legacy/profiles:/:"$(gsettings get org.gnome.Terminal.ProfilesList default | sed -e "s/'//g")"/use-system-font "false"
 fi
 
 echo "Installing github cli"
