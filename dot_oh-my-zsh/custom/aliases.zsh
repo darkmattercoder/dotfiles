@@ -12,6 +12,7 @@ alias glogga='glogg --all'
 alias gmc='git merge --continue'
 alias gmm='git fetch origin main:main && git merge main'
 alias gpf='git push --force-with-lease --force-if-includes'
+alias gpsim='git push -o ci.variable="CI_PIPELINE_SIMULATION_RUN=1"'
 alias gsd="git stash drop"
 alias gsl="git stash list"
 alias gspop="git stash pop"
