@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+
+
+def run(cmd, check=True, dry_run=False, verbose=False):
+    """Run a shell command with optional dry-run and verbose logging."""
+    if dry_run:
+        return f'[dry-run] [CMD] {cmd} is not executed.'
+    if verbose:
+        print(f'[CMD] {cmd}')
+    result = subprocess.run(cmd, shell=True, text=True, capture_output=True)
+    if check and result.returncode != 0:
+        print(f'❌ Command failed: {cmd}\n{result.stderr}')
+        sys.exit(1)
+    return result.stdout.strip()
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description='Update all local Git branches by pulling their remote counterparts.',
+    )
+    parser.add_argument(
+        '--skip',
+        type=str,
+        default='',
+        help='Comma-separated list of branches to skip (e.g., main,develop)',
+    )
+    parser.add_argument(
+        '--doit',
+        action='store_true',
+        help='Actually perform the updates. By default the script runs in dry-run mode',
+    )
+    parser.add_argument(
+        '--verbose',
+        action='store_true',
+        help='Enable verbose logging',
+    )
+    args = parser.parse_args()
+
+    skip_branches = [b.strip() for b in args.skip.split(',') if b.strip()]
+    # By default we run in dry-run mode. Pass --doit to actually perform commands.
+    dry_run = not args.doit
+    verbose = args.verbose
+
+    # Check for unstaged changes
+    status = run('git status --porcelain', check=False, dry_run=False, verbose=verbose)
+    if not dry_run and status:
+        print('❌ Unstaged changes detected. Please commit or stash before running.')
+        sys.exit(1)
+
+    # Remember current branch
+    current_branch = run('git rev-parse --abbrev-ref HEAD', dry_run=False, verbose=verbose)
+    print(f'Current branch: {current_branch}')
+
+    # Fetch all remotes
+    print('Fetching all remotes...')
+    run('git fetch --all --prune', dry_run=False, verbose=verbose)
+
+    # Get all local branches
+    branches_output = run("git for-each-ref --format='%(refname:short)' refs/heads/", dry_run=False, verbose=verbose)
+    branches = branches_output.splitlines()
+
+    for branch in branches:
+        if branch in skip_branches:
+            print(f'Skipping {branch} (in skip list)')
+            continue
+
+        remote_branch = f'origin/{branch}'
+        remote_exists = False
+        if not dry_run:
+            remote_exists = (
+                subprocess.run(
+                    f'git show-ref --verify --quiet refs/remotes/{remote_branch}',
+                    shell=True,
+                ).returncode
+                == 0
+            )
+        else:
+            remote_exists = True  # Assume exists in dry-run
+
+        if remote_exists:
+            print(f'Updating {branch} from {remote_branch}...')
+            run(f'git checkout {branch}', dry_run=dry_run, verbose=verbose)
+            run(f'git pull --ff-only origin {branch}', dry_run=dry_run, verbose=verbose)
+        else:
+            print(f'No remote for {branch}, skipping.')
+
+    # Switch back to original branch
+    print(f'Switching back to {current_branch}...')
+    run(f'git checkout {current_branch}', dry_run=dry_run, verbose=verbose)
+
+    print('✅ All done!')
+
+
+if __name__ == '__main__':
+    main()

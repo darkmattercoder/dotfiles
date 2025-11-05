@@ -1,0 +1,10 @@
+#!/bin/sh
+git rm --cached -r .
+sleep 2
+git reset --hard
+sleep 2
+git rm .gitattributes
+sleep 2
+git reset .
+sleep 2
+git checkout .
