@@ -1,4 +1,34 @@
 #!/usr/bin/env python3
+
+"""
+Fast-forward update of all local Git branches from their matching remotes.
+
+Summary
+-------
+- Default is **dry-run** (no changes). Use ``--doit`` to execute.
+- Skips branches via ``--skip a,b``.
+- Uses ``git pull --ff-only`` (fails if not fast-forward).
+- Aborts with unstaged changes when ``--doit`` is used.
+- Returns to the original branch after processing.
+
+Key options
+-----------
+- ``--doit``: actually run checkouts and pulls.
+- ``--skip``: comma-separated branches to exclude.
+- ``--verbose``: print executed commands.
+
+Exit codes
+----------
+- 0 on success; 1 on command failure or unstaged changes with ``--doit``.
+
+Usage
+-----
+- Preview (dry-run): ``python script.py``
+- Execute: ``python script.py --doit``
+- Skip branches: ``python script.py --doit --skip main,release``
+- Verbose: ``python script.py --verbose``
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -7,7 +37,24 @@ import sys
 
 
 def run(cmd, check=True, dry_run=False, verbose=False):
-    """Run a shell command with optional dry-run and verbose logging."""
+    """Run a shell command with optional dry-run and verbose output.
+
+    Parameters
+    ----------
+    cmd : str
+        Command to execute.
+    check : bool, default True
+        Exit with code 1 on non-zero return code.
+    dry_run : bool, default False
+        If True, do not execute; return a dry-run message.
+    verbose : bool, default False
+        If True, print the command before running.
+
+    Returns
+    -------
+    str
+        Stdout stripped; in dry-run, a descriptive message.
+    """
     if dry_run:
         return f'[dry-run] [CMD] {cmd} is not executed.'
     if verbose:
@@ -20,6 +67,7 @@ def run(cmd, check=True, dry_run=False, verbose=False):
 
 
 def main():
+    """CLI entry: fetch, enumerate local branches, and fast-forward pull from origin."""
     parser = argparse.ArgumentParser(
         description='Update all local Git branches by pulling their remote counterparts.',
     )
