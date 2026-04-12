@@ -74,3 +74,7 @@
 
 [include]
 	path = "~/.gitconfig.d/diff-so-fancy.inc"
+[diff "csv"]
+        wordRegex = [^,\n]+[,\n]|[,]
+[alias]
+        diffcsv = diff --word-diff
