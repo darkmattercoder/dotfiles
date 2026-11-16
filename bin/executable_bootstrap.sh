@@ -1,7 +1,8 @@
 #!/usr/bin/sh
 set -e
 
-OPTSTRING="b:r:"
+OPTSTRING="b:r:m"
+CHSH=yes
 
 while getopts ${OPTSTRING} opt; do
         case ${opt} in
@@ -12,6 +13,10 @@ while getopts ${OPTSTRING} opt; do
                 r)
                         echo "Chezmoi will try to use the given repo specifier ${OPTARG} upon init."
                         CHEZMOI_REPOSITORY_SPECIFIER="${OPTARG}"
+                        ;;
+                m)
+                        echo "Using Bash to start Zsh instead of changing the login shell."
+                        CHSH=no
                         ;;
     :)
       echo "Option -${OPTARG} requires an argument."
@@ -116,7 +121,14 @@ echo "Installing github cli"
 	&& $SUDO apt install gh -y
 
 echo "Installing oh-my-zsh. Since we want to do additional install steps afterwards, we won't start a zsh shell automatically."
-RUNZSH=no CHSH=yes sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+if ! oh_my_zsh_installer=$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh); then
+        echo "Failed to download the Oh My Zsh installer; stopping bootstrap." >&2
+        exit 1
+fi
+if ! RUNZSH=no CHSH="$CHSH" sh -c "$oh_my_zsh_installer"; then
+        echo "Oh My Zsh installation failed; stopping bootstrap." >&2
+        exit 1
+fi
 
 echo "Getting chezmoi..."
 
@@ -135,5 +147,50 @@ fi
 # Cannot get the branch argument parsed when quoted. So for f***s sake, just use it unqoted, because that works
 # shellcheck disable=SC2086
 sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME"/bin init --apply $CHEZMOI_BRANCH "$CHEZMOI_REPOSITORY_SPECIFIER"
+
+if [ "$CHSH" = no ]; then
+        bashrc="$HOME/.bashrc"
+        if [ -e "$bashrc" ]; then
+                if grep -Fiq 'zsh' "$bashrc"; then
+                        echo "Warning: $bashrc already mentions zsh. Check its contents to avoid duplicate or conflicting configuration."
+                else
+                        status=$?
+                        if [ "$status" -ne 1 ]; then
+                                echo "Failed to check $bashrc for existing Zsh configuration." >&2
+                                exit "$status"
+                        fi
+                fi
+        fi
+
+        zsh_bash_config=$(cat <<'EOF'
+# Start Zsh for centrally managed login shells
+case $- in
+        *i*)
+                if command -v zsh >/dev/null 2>&1; then
+                        exec zsh -l
+                else
+                        echo "Cannot start Zsh: zsh is not in PATH." >&2
+                fi
+                ;;
+esac
+EOF
+)
+        printf '\nAdd the following to %s to start Zsh from interactive Bash:\n\n%s\n\n' "$bashrc" "$zsh_bash_config"
+        printf 'Append these lines to %s now? [y/N] ' "$bashrc"
+        if read -r answer; then
+                case "$answer" in
+                        [yY]|[yY][eE][sS])
+                                printf '\n%s\n' "$zsh_bash_config" >> "$bashrc"
+                                echo "Configured $bashrc to start Zsh in interactive Bash sessions."
+                                ;;
+                        *)
+                                echo "Not changing $bashrc. You can add the lines above manually later."
+                                ;;
+                esac
+        else
+                echo
+                echo "No confirmation received; not changing $bashrc. You can add the lines above manually later."
+        fi
+fi
 
 exec zsh -l
