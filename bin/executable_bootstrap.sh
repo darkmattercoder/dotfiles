@@ -92,7 +92,7 @@ fi
 ######################################################################################################
 echo "Installing requirements..."
 # first sudo in the script always forces the password
-$SUDO_FORCE_PASSWORD && $SUDO apt-get update && $SUDO apt-get -y install curl git zsh nano locales fonts-powerline
+$SUDO_FORCE_PASSWORD && $SUDO apt-get update && $SUDO apt-get -y install curl git zsh nano locales fonts-powerline ncdu
 
 echo "Ensuring at least one locale en_US.UTF-8 is available by adding it to /etc/locale.gen"
 $SUDO sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen
