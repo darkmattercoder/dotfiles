@@ -92,7 +92,7 @@ fi
 ######################################################################################################
 echo "Installing requirements..."
 # first sudo in the script always forces the password
-$SUDO_FORCE_PASSWORD && $SUDO apt-get update && $SUDO apt-get -y install curl git zsh nano locales fonts-powerline ncdu
+$SUDO_FORCE_PASSWORD && $SUDO apt-get update && $SUDO apt-get -y install curl git zsh nano locales fonts-powerline ncdu uuid-runtime
 
 echo "Ensuring at least one locale en_US.UTF-8 is available by adding it to /etc/locale.gen"
 $SUDO sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen
@@ -106,9 +106,13 @@ if command_exists gnome-terminal; then
         git clone https://github.com/darkmattercoder/selenized "$tempdir"
         "$tempdir"/terminals/gnome-terminal/install.sh -s selenized-black -p Default
         rm -rf "$tempdir"
-        # Changing the font manually. Since ubuntu 24.04, installing powerline is not sufficient anymore with the default font
-        dconf write /org/gnome/terminal/legacy/profiles:/:"$(gsettings get org.gnome.Terminal.ProfilesList default | sed -e "s/'//g")"/use-system-font "false"
-        dconf write /org/gnome/terminal/legacy/profiles:/:"$(gsettings get org.gnome.Terminal.ProfilesList default | sed -e "s/'//g")"/use-system-font "false"
+        terminal_profile_id=$(gsettings get org.gnome.Terminal.ProfilesList default | sed -e "s/'//g")
+        if [ -z "$terminal_profile_id" ]; then
+                echo "Warning: gnome-terminal has no valid default profile; the color scheme was not applied." >&2
+        else
+                # Changing the font manually. Since ubuntu 24.04, installing powerline is not sufficient anymore with the default font
+                dconf write /org/gnome/terminal/legacy/profiles:/:"$terminal_profile_id"/use-system-font "false"
+        fi
 fi
 
 echo "Installing github cli"
@@ -128,6 +132,10 @@ fi
 if ! RUNZSH=no CHSH="$CHSH" sh -c "$oh_my_zsh_installer"; then
         echo "Oh My Zsh installation failed; stopping bootstrap." >&2
         exit 1
+fi
+
+if [ "$CHSH" = yes ]; then
+        echo "Your login shell was changed to Zsh. Log out and back in for new terminals to start Zsh."
 fi
 
 echo "Getting chezmoi..."
